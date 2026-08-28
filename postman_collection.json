@@ -1,0 +1,416 @@
+{
+    "info": {
+        "_postman_id": "d7b9c0a0-7d1f-4b2d-9a9f-9f5d4f60c2a1",
+        "name": "Lamp Shop Microservices",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "variable": [
+        {
+            "key": "products_base_url",
+            "value": "http://localhost:8001"
+        },
+        {
+            "key": "orders_base_url",
+            "value": "http://localhost:8002"
+        },
+        {
+            "key": "product_id",
+            "value": ""
+        },
+        {
+            "key": "order_id",
+            "value": ""
+        }
+    ],
+    "item": [
+        {
+            "name": "Products",
+            "item": [
+                {
+                    "name": "Create product",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"LED Lamp A60 9W\",\n  \"sku\": \"LED-A60-9W-2700K\",\n  \"description\": \"Warm white bulb\",\n  \"price\": 199.90,\n  \"stock\": 50,\n  \"image_url\": \"https://example.com/img/a60.jpg\",\n  \"is_active\": true\n}"
+                        },
+                        "url": {
+                            "raw": "{{products_base_url}}/products",
+                            "host": [
+                                "{{products_base_url}}"
+                            ],
+                            "path": [
+                                "products"
+                            ]
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const json = pm.response.json();",
+                                    "if (json && json.id) { pm.collectionVariables.set('product_id', json.id); }"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "List products",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{products_base_url}}/products?limit=20&offset=0",
+                            "host": [
+                                "{{products_base_url}}"
+                            ],
+                            "path": [
+                                "products"
+                            ],
+                            "query": [
+                                {
+                                    "key": "limit",
+                                    "value": "20"
+                                },
+                                {
+                                    "key": "offset",
+                                    "value": "0"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get product",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{products_base_url}}/products/{{product_id}}",
+                            "host": [
+                                "{{products_base_url}}"
+                            ],
+                            "path": [
+                                "products",
+                                "{{product_id}}"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Update product",
+                    "request": {
+                        "method": "PUT",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"LED Lamp A60 9W\",\n  \"sku\": \"LED-A60-9W-2700K\",\n  \"description\": \"Warm white bulb, updated\",\n  \"price\": 219.90,\n  \"stock\": 45,\n  \"image_url\": \"https://example.com/img/a60.jpg\",\n  \"is_active\": true\n}"
+                        },
+                        "url": {
+                            "raw": "{{products_base_url}}/products/{{product_id}}",
+                            "host": [
+                                "{{products_base_url}}"
+                            ],
+                            "path": [
+                                "products",
+                                "{{product_id}}"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Update stock",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"stock\": 40\n}"
+                        },
+                        "url": {
+                            "raw": "{{products_base_url}}/products/{{product_id}}/stock",
+                            "host": [
+                                "{{products_base_url}}"
+                            ],
+                            "path": [
+                                "products",
+                                "{{product_id}}",
+                                "stock"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Delete product (soft)",
+                    "request": {
+                        "method": "DELETE",
+                        "url": {
+                            "raw": "{{products_base_url}}/products/{{product_id}}",
+                            "host": [
+                                "{{products_base_url}}"
+                            ],
+                            "path": [
+                                "products",
+                                "{{product_id}}"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Health",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{products_base_url}}/health",
+                            "host": [
+                                "{{products_base_url}}"
+                            ],
+                            "path": [
+                                "health"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Internal lookup",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"ids\": [\n    \"{{product_id}}\"\n  ]\n}"
+                        },
+                        "url": {
+                            "raw": "{{products_base_url}}/internal/products/lookup",
+                            "host": [
+                                "{{products_base_url}}"
+                            ],
+                            "path": [
+                                "internal",
+                                "products",
+                                "lookup"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Internal reserve stock",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"items\": [\n    {\n      \"product_id\": \"{{product_id}}\",\n      \"quantity\": 1\n    }\n  ]\n}"
+                        },
+                        "url": {
+                            "raw": "{{products_base_url}}/internal/stock/reserve",
+                            "host": [
+                                "{{products_base_url}}"
+                            ],
+                            "path": [
+                                "internal",
+                                "stock",
+                                "reserve"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Internal release stock",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"items\": [\n    {\n      \"product_id\": \"{{product_id}}\",\n      \"quantity\": 1\n    }\n  ]\n}"
+                        },
+                        "url": {
+                            "raw": "{{products_base_url}}/internal/stock/release",
+                            "host": [
+                                "{{products_base_url}}"
+                            ],
+                            "path": [
+                                "internal",
+                                "stock",
+                                "release"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Orders",
+            "item": [
+                {
+                    "name": "Create order",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"customer_name\": \"Ivan Petrov\",\n  \"customer_phone\": \"+7 999 000-00-00\",\n  \"customer_email\": \"ivan@example.com\",\n  \"delivery_address\": \"Moscow, Tverskaya 1\",\n  \"items\": [\n    {\n      \"product_id\": \"{{product_id}}\",\n      \"quantity\": 2\n    }\n  ]\n}"
+                        },
+                        "url": {
+                            "raw": "{{orders_base_url}}/orders",
+                            "host": [
+                                "{{orders_base_url}}"
+                            ],
+                            "path": [
+                                "orders"
+                            ]
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const json = pm.response.json();",
+                                    "if (json && json.id) { pm.collectionVariables.set('order_id', json.id); }"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "List orders",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{orders_base_url}}/orders?limit=20&offset=0",
+                            "host": [
+                                "{{orders_base_url}}"
+                            ],
+                            "path": [
+                                "orders"
+                            ],
+                            "query": [
+                                {
+                                    "key": "limit",
+                                    "value": "20"
+                                },
+                                {
+                                    "key": "offset",
+                                    "value": "0"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get order",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{orders_base_url}}/orders/{{order_id}}",
+                            "host": [
+                                "{{orders_base_url}}"
+                            ],
+                            "path": [
+                                "orders",
+                                "{{order_id}}"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Update order status",
+                    "request": {
+                        "method": "PATCH",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"status\": \"CONFIRMED\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{orders_base_url}}/orders/{{order_id}}/status",
+                            "host": [
+                                "{{orders_base_url}}"
+                            ],
+                            "path": [
+                                "orders",
+                                "{{order_id}}",
+                                "status"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Cancel order",
+                    "request": {
+                        "method": "DELETE",
+                        "url": {
+                            "raw": "{{orders_base_url}}/orders/{{order_id}}",
+                            "host": [
+                                "{{orders_base_url}}"
+                            ],
+                            "path": [
+                                "orders",
+                                "{{order_id}}"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Health",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{orders_base_url}}/health",
+                            "host": [
+                                "{{orders_base_url}}"
+                            ],
+                            "path": [
+                                "health"
+                            ]
+                        }
+                    }
+                }
+            ]
+        }
+    ]
+}
