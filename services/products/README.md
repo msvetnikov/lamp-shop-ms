@@ -16,6 +16,8 @@ pip install -r requirements.txt
 
 ```
 DATABASE_URL=postgresql+psycopg2://postgres:postgres@localhost:5432/products_db
+JWT_SECRET=dev-secret
+JWT_ALGORITHM=HS256
 ```
 
 ## Миграции
@@ -42,10 +44,11 @@ docker compose up --build
 
 - GET /products
 - GET /products/{id}
-- POST /products
-- PUT /products/{id}
-- PATCH /products/{id}/stock
-- DELETE /products/{id}
-- POST /internal/products/lookup
-- POST /internal/stock/reserve
-- POST /internal/stock/release
+- POST /products (JWT)
+- PUT /products/{id} (JWT)
+- PATCH /products/{id} (JWT)
+- PATCH /products/{id}/stock (JWT)
+- DELETE /products/{id} (JWT)
+- POST /internal/products/lookup (JWT)
+- POST /internal/stock/reserve (JWT)
+- POST /internal/stock/release (JWT)

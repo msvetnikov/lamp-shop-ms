@@ -31,6 +31,8 @@ services:
     build: ./services/products
     environment:
       DATABASE_URL: postgresql+psycopg2://postgres:postgres@products_db:5432/products_db
+      JWT_SECRET: dev-secret
+      JWT_ALGORITHM: HS256
     ports:
       - "8001:8001"
     depends_on:
@@ -42,6 +44,10 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg2://postgres:postgres@orders_db:5432/orders_db
       PRODUCTS_BASE_URL: http://products:8001
+      JWT_SECRET: dev-secret
+      JWT_ALGORITHM: HS256
+      SERVICE_TOKEN_SUBJECT: orders-service
+      SERVICE_TOKEN_TTL_SECONDS: "3600"
     ports:
       - "8002:8002"
     depends_on:
@@ -49,3 +55,14 @@ services:
         condition: service_healthy
       products:
         condition: service_started
+
+  auth:
+    build: ./services/auth
+    environment:
+      JWT_SECRET: dev-secret
+      JWT_ALGORITHM: HS256
+      TOKEN_EXPIRE_SECONDS: "3600"
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD_HASH: "$$pbkdf2-sha256$$29000$$BgCAcG5NSYkR4tx7j7GWMg$$7gw5pplG.NN8hAmi5OPZXoFNRwPoy0Gk0Dg6.Ca5pkE"
+    ports:
+      - "8000:8000"

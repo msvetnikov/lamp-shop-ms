@@ -3,14 +3,27 @@ from decimal import Decimal
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from . import schemas
 from .clients import ProductsClientError, lookup_products, release_stock, reserve_stock
 from .db import Base, engine, get_db
 from .models import Order, OrderItem
+from .security import require_jwt
 
 app = FastAPI(title="Orders Service")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.on_event("startup")
@@ -93,7 +106,32 @@ def _build_order_items(
     return order_items, total_amount
 
 
-@app.post("/orders", response_model=schemas.OrderOut, status_code=status.HTTP_201_CREATED)
+def _apply_status_update(
+    order: Order, payload: schemas.OrderStatusUpdate, db: Session
+) -> Order:
+    if order.status == schemas.OrderStatusEnum.CANCELLED.value and (
+        payload.status != schemas.OrderStatusEnum.CANCELLED
+    ):
+        raise HTTPException(status_code=409, detail="Cancelled orders cannot be reactivated")
+
+    if payload.status == schemas.OrderStatusEnum.CANCELLED and (
+        order.status != schemas.OrderStatusEnum.CANCELLED.value
+    ):
+        items_by_id = {item.product_id: item.quantity for item in order.items}
+        _release_products(items_by_id)
+
+    order.status = payload.status.value
+    db.commit()
+    db.refresh(order)
+    return order
+
+
+@app.post(
+    "/orders",
+    response_model=schemas.OrderOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_jwt)],
+)
 def create_order(payload: schemas.OrderCreate, db: Session = Depends(get_db)):
     items_by_id = _aggregate_items(payload.items)
     product_ids = list(items_by_id.keys())
@@ -129,7 +167,11 @@ def create_order(payload: schemas.OrderCreate, db: Session = Depends(get_db)):
     return order
 
 
-@app.get("/orders", response_model=list[schemas.OrderOut])
+@app.get(
+    "/orders",
+    response_model=list[schemas.OrderOut],
+    dependencies=[Depends(require_jwt)],
+)
 def list_orders(
     db: Session = Depends(get_db),
     limit: int = Query(20, ge=1, le=100),
@@ -152,7 +194,11 @@ def list_orders(
     return query.offset(offset).limit(limit).all()
 
 
-@app.get("/orders/{order_id}", response_model=schemas.OrderOut)
+@app.get(
+    "/orders/{order_id}",
+    response_model=schemas.OrderOut,
+    dependencies=[Depends(require_jwt)],
+)
 def get_order(order_id: UUID, db: Session = Depends(get_db)):
     order = db.query(Order).filter(Order.id == order_id).first()
     if not order:
@@ -160,7 +206,26 @@ def get_order(order_id: UUID, db: Session = Depends(get_db)):
     return order
 
 
-@app.patch("/orders/{order_id}/status", response_model=schemas.OrderOut)
+@app.patch(
+    "/orders/{order_id}",
+    response_model=schemas.OrderOut,
+    dependencies=[Depends(require_jwt)],
+)
+def update_order(
+    order_id: UUID, payload: schemas.OrderStatusUpdate, db: Session = Depends(get_db)
+):
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    return _apply_status_update(order, payload, db)
+
+
+@app.patch(
+    "/orders/{order_id}/status",
+    response_model=schemas.OrderOut,
+    dependencies=[Depends(require_jwt)],
+)
 def update_order_status(
     order_id: UUID, payload: schemas.OrderStatusUpdate, db: Session = Depends(get_db)
 ):
@@ -168,24 +233,14 @@ def update_order_status(
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
-    if order.status == schemas.OrderStatusEnum.CANCELLED.value and (
-        payload.status != schemas.OrderStatusEnum.CANCELLED
-    ):
-        raise HTTPException(status_code=409, detail="Cancelled orders cannot be reactivated")
-
-    if payload.status == schemas.OrderStatusEnum.CANCELLED and (
-        order.status != schemas.OrderStatusEnum.CANCELLED.value
-    ):
-        items_by_id = {item.product_id: item.quantity for item in order.items}
-        _release_products(items_by_id)
-
-    order.status = payload.status.value
-    db.commit()
-    db.refresh(order)
-    return order
+    return _apply_status_update(order, payload, db)
 
 
-@app.delete("/orders/{order_id}", status_code=status.HTTP_204_NO_CONTENT)
+@app.delete(
+    "/orders/{order_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_jwt)],
+)
 def cancel_order(order_id: UUID, db: Session = Depends(get_db)):
     order = db.query(Order).filter(Order.id == order_id).first()
     if not order:

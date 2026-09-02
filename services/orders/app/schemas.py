@@ -9,10 +9,11 @@ QuantityValue = conint(gt=0)
 
 
 class OrderStatusEnum(str, Enum):
-    NEW = "NEW"
-    CONFIRMED = "CONFIRMED"
-    CANCELLED = "CANCELLED"
-    PAID = "PAID"
+    NEW = "new"
+    PROCESSING = "processing"
+    DELIVERY = "delivery"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
 
 
 class OrderItemCreate(BaseModel):

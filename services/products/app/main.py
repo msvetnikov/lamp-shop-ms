@@ -2,15 +2,28 @@ from decimal import Decimal
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .db import Base, engine, get_db
 from .models import Product
+from .security import require_jwt
 from . import schemas
 
 app = FastAPI(title="Products Service")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.on_event("startup")
@@ -67,7 +80,19 @@ def get_product(product_id: UUID, db: Session = Depends(get_db)):
     return product
 
 
-@app.post("/products", response_model=schemas.ProductOut, status_code=status.HTTP_201_CREATED)
+def _apply_product_updates(product: Product, payload: schemas.ProductUpdate) -> Product:
+    updates = payload.model_dump(exclude_unset=True)
+    for key, value in updates.items():
+        setattr(product, key, value)
+    return product
+
+
+@app.post(
+    "/products",
+    response_model=schemas.ProductOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_jwt)],
+)
 def create_product(payload: schemas.ProductCreate, db: Session = Depends(get_db)):
     product = Product(**payload.model_dump())
     db.add(product)
@@ -80,7 +105,11 @@ def create_product(payload: schemas.ProductCreate, db: Session = Depends(get_db)
     return product
 
 
-@app.put("/products/{product_id}", response_model=schemas.ProductOut)
+@app.put(
+    "/products/{product_id}",
+    response_model=schemas.ProductOut,
+    dependencies=[Depends(require_jwt)],
+)
 def update_product(
     product_id: UUID, payload: schemas.ProductUpdate, db: Session = Depends(get_db)
 ):
@@ -88,15 +117,37 @@ def update_product(
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
 
-    for key, value in payload.model_dump().items():
-        setattr(product, key, value)
+    _apply_product_updates(product, payload)
 
     db.commit()
     db.refresh(product)
     return product
 
 
-@app.patch("/products/{product_id}/stock", response_model=schemas.ProductOut)
+@app.patch(
+    "/products/{product_id}",
+    response_model=schemas.ProductOut,
+    dependencies=[Depends(require_jwt)],
+)
+def patch_product(
+    product_id: UUID, payload: schemas.ProductUpdate, db: Session = Depends(get_db)
+):
+    product = db.get(Product, product_id)
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    _apply_product_updates(product, payload)
+
+    db.commit()
+    db.refresh(product)
+    return product
+
+
+@app.patch(
+    "/products/{product_id}/stock",
+    response_model=schemas.ProductOut,
+    dependencies=[Depends(require_jwt)],
+)
 def update_stock(
     product_id: UUID, payload: schemas.StockUpdate, db: Session = Depends(get_db)
 ):
@@ -110,7 +161,11 @@ def update_stock(
     return product
 
 
-@app.delete("/products/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
+@app.delete(
+    "/products/{product_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_jwt)],
+)
 def delete_product(product_id: UUID, db: Session = Depends(get_db)):
     product = db.get(Product, product_id)
     if not product:
@@ -121,13 +176,17 @@ def delete_product(product_id: UUID, db: Session = Depends(get_db)):
     return None
 
 
-@app.post("/internal/products/lookup", response_model=list[schemas.ProductLookupOut])
+@app.post(
+    "/internal/products/lookup",
+    response_model=list[schemas.ProductLookupOut],
+    dependencies=[Depends(require_jwt)],
+)
 def lookup_products(payload: schemas.ProductLookupRequest, db: Session = Depends(get_db)):
     products = db.query(Product).filter(Product.id.in_(payload.ids)).all()
     return products
 
 
-@app.post("/internal/stock/reserve")
+@app.post("/internal/stock/reserve", dependencies=[Depends(require_jwt)])
 def reserve_stock(payload: schemas.StockReservationRequest, db: Session = Depends(get_db)):
     items_by_id = _aggregate_items(payload.items)
     product_ids = list(items_by_id.keys())
@@ -158,7 +217,7 @@ def reserve_stock(payload: schemas.StockReservationRequest, db: Session = Depend
     return {"status": "reserved"}
 
 
-@app.post("/internal/stock/release")
+@app.post("/internal/stock/release", dependencies=[Depends(require_jwt)])
 def release_stock(payload: schemas.StockReservationRequest, db: Session = Depends(get_db)):
     items_by_id = _aggregate_items(payload.items)
     product_ids = list(items_by_id.keys())

@@ -2,6 +2,8 @@ import os
 
 import httpx
 
+from .security import get_service_token
+
 PRODUCTS_BASE_URL = os.getenv("PRODUCTS_BASE_URL", "http://localhost:8001")
 
 
@@ -17,6 +19,7 @@ def lookup_products(ids: list[str]) -> list[dict]:
         response = httpx.post(
             f"{PRODUCTS_BASE_URL}/internal/products/lookup",
             json={"ids": ids},
+            headers={"Authorization": f"Bearer {get_service_token()}"},
             timeout=5.0,
         )
         response.raise_for_status()
@@ -32,6 +35,7 @@ def reserve_stock(items: list[dict]) -> None:
         response = httpx.post(
             f"{PRODUCTS_BASE_URL}/internal/stock/reserve",
             json={"items": items},
+            headers={"Authorization": f"Bearer {get_service_token()}"},
             timeout=5.0,
         )
         response.raise_for_status()
@@ -46,6 +50,7 @@ def release_stock(items: list[dict]) -> None:
         response = httpx.post(
             f"{PRODUCTS_BASE_URL}/internal/stock/release",
             json={"items": items},
+            headers={"Authorization": f"Bearer {get_service_token()}"},
             timeout=5.0,
         )
         response.raise_for_status()

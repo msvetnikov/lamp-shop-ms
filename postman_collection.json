@@ -6,12 +6,28 @@
     },
     "variable": [
         {
+            "key": "auth_base_url",
+            "value": "http://localhost:8000"
+        },
+        {
             "key": "products_base_url",
             "value": "http://localhost:8001"
         },
         {
             "key": "orders_base_url",
             "value": "http://localhost:8002"
+        },
+        {
+            "key": "admin_username",
+            "value": "admin"
+        },
+        {
+            "key": "admin_password",
+            "value": "admin"
+        },
+        {
+            "key": "auth_token",
+            "value": ""
         },
         {
             "key": "product_id",
@@ -24,10 +40,10 @@
     ],
     "item": [
         {
-            "name": "Products",
+            "name": "Auth",
             "item": [
                 {
-                    "name": "Create product",
+                    "name": "Login",
                     "request": {
                         "method": "POST",
                         "header": [
@@ -38,7 +54,69 @@
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"name\": \"LED Lamp A60 9W\",\n  \"sku\": \"LED-A60-9W-2700K\",\n  \"description\": \"Warm white bulb\",\n  \"price\": 199.90,\n  \"stock\": 50,\n  \"image_url\": \"https://example.com/img/a60.jpg\",\n  \"is_active\": true\n}"
+                            "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}"
+                        },
+                        "url": {
+                            "raw": "{{auth_base_url}}/auth/login",
+                            "host": [
+                                "{{auth_base_url}}"
+                            ],
+                            "path": [
+                                "auth",
+                                "login"
+                            ]
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "const json = pm.response.json();",
+                                    "if (json && json.access_token) { pm.collectionVariables.set('auth_token', json.access_token); }"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Health",
+                    "request": {
+                        "method": "GET",
+                        "url": {
+                            "raw": "{{auth_base_url}}/health",
+                            "host": [
+                                "{{auth_base_url}}"
+                            ],
+                            "path": [
+                                "health"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Products",
+            "item": [
+                {
+                    "name": "Create product",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{auth_token}}"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"LED Lamp A60 9W\",\n  \"sku\": \"LED-A60-9W-2700K\",\n  \"description\": \"Warm white bulb\",\n  \"price\": 199.9,\n  \"stock\": 50,\n  \"image_url\": \"https://example.com/img/a60.jpg\",\n  \"is_active\": true\n}"
                         },
                         "url": {
                             "raw": "{{products_base_url}}/products",
@@ -105,18 +183,22 @@
                     }
                 },
                 {
-                    "name": "Update product",
+                    "name": "Patch product",
                     "request": {
-                        "method": "PUT",
+                        "method": "PATCH",
                         "header": [
                             {
                                 "key": "Content-Type",
                                 "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{auth_token}}"
                             }
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"name\": \"LED Lamp A60 9W\",\n  \"sku\": \"LED-A60-9W-2700K\",\n  \"description\": \"Warm white bulb, updated\",\n  \"price\": 219.90,\n  \"stock\": 45,\n  \"image_url\": \"https://example.com/img/a60.jpg\",\n  \"is_active\": true\n}"
+                            "raw": "{\n  \"description\": \"Warm white bulb, updated\",\n  \"price\": 219.9,\n  \"stock\": 45\n}"
                         },
                         "url": {
                             "raw": "{{products_base_url}}/products/{{product_id}}",
@@ -138,6 +220,10 @@
                             {
                                 "key": "Content-Type",
                                 "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{auth_token}}"
                             }
                         ],
                         "body": {
@@ -161,6 +247,12 @@
                     "name": "Delete product (soft)",
                     "request": {
                         "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{auth_token}}"
+                            }
+                        ],
                         "url": {
                             "raw": "{{products_base_url}}/products/{{product_id}}",
                             "host": [
@@ -196,6 +288,10 @@
                             {
                                 "key": "Content-Type",
                                 "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{auth_token}}"
                             }
                         ],
                         "body": {
@@ -223,6 +319,10 @@
                             {
                                 "key": "Content-Type",
                                 "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{auth_token}}"
                             }
                         ],
                         "body": {
@@ -250,6 +350,10 @@
                             {
                                 "key": "Content-Type",
                                 "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{auth_token}}"
                             }
                         ],
                         "body": {
@@ -282,6 +386,10 @@
                             {
                                 "key": "Content-Type",
                                 "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{auth_token}}"
                             }
                         ],
                         "body": {
@@ -315,6 +423,12 @@
                     "name": "List orders",
                     "request": {
                         "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{auth_token}}"
+                            }
+                        ],
                         "url": {
                             "raw": "{{orders_base_url}}/orders?limit=20&offset=0",
                             "host": [
@@ -340,6 +454,12 @@
                     "name": "Get order",
                     "request": {
                         "method": "GET",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{auth_token}}"
+                            }
+                        ],
                         "url": {
                             "raw": "{{orders_base_url}}/orders/{{order_id}}",
                             "host": [
@@ -360,21 +480,24 @@
                             {
                                 "key": "Content-Type",
                                 "value": "application/json"
+                            },
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{auth_token}}"
                             }
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"status\": \"CONFIRMED\"\n}"
+                            "raw": "{\n  \"status\": \"processing\"\n}"
                         },
                         "url": {
-                            "raw": "{{orders_base_url}}/orders/{{order_id}}/status",
+                            "raw": "{{orders_base_url}}/orders/{{order_id}}",
                             "host": [
                                 "{{orders_base_url}}"
                             ],
                             "path": [
                                 "orders",
-                                "{{order_id}}",
-                                "status"
+                                "{{order_id}}"
                             ]
                         }
                     }
@@ -383,6 +506,12 @@
                     "name": "Cancel order",
                     "request": {
                         "method": "DELETE",
+                        "header": [
+                            {
+                                "key": "Authorization",
+                                "value": "Bearer {{auth_token}}"
+                            }
+                        ],
                         "url": {
                             "raw": "{{orders_base_url}}/orders/{{order_id}}",
                             "host": [
