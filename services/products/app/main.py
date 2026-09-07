@@ -7,9 +7,9 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .db import Base, engine, get_db
+from .db import get_db
 from .models import Product
-from .security import require_jwt
+from .security import can_view_hidden, require_admin, require_service
 from . import schemas
 
 app = FastAPI(title="Products Service")
@@ -19,16 +19,13 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
+        "http://localhost:4173",
+        "http://127.0.0.1:4173",
     ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-@app.on_event("startup")
-def on_startup():
-    Base.metadata.create_all(bind=engine)
 
 
 @app.get("/health")
@@ -52,8 +49,11 @@ def list_products(
     max_price: float | None = Query(None, ge=0),
     is_active: bool | None = None,
     q: str | None = None,
+    show_hidden: bool = Depends(can_view_hidden),
 ):
     query = db.query(Product)
+    if not show_hidden:
+        query = query.filter(Product.is_active.is_(True))
 
     if is_active is not None:
         query = query.filter(Product.is_active == is_active)
@@ -69,13 +69,15 @@ def list_products(
             or_(Product.name.ilike(f"%{q}%"), Product.sku.ilike(f"%{q}%"))
         )
 
-    return query.order_by(Product.created_at.desc()).offset(offset).limit(limit).all()
+    return query.order_by(Product.created_at.desc(), Product.id).offset(offset).limit(limit).all()
 
 
 @app.get("/products/{product_id}", response_model=schemas.ProductOut)
-def get_product(product_id: UUID, db: Session = Depends(get_db)):
+def get_product(
+    product_id: UUID, db: Session = Depends(get_db), show_hidden: bool = Depends(can_view_hidden)
+):
     product = db.get(Product, product_id)
-    if not product:
+    if not product or (not product.is_active and not show_hidden):
         raise HTTPException(status_code=404, detail="Product not found")
     return product
 
@@ -91,10 +93,13 @@ def _apply_product_updates(product: Product, payload: schemas.ProductUpdate) -> 
     "/products",
     response_model=schemas.ProductOut,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_jwt)],
+    dependencies=[Depends(require_admin)],
 )
 def create_product(payload: schemas.ProductCreate, db: Session = Depends(get_db)):
-    product = Product(**payload.model_dump())
+    return _save_product(Product(**payload.model_dump()), db)
+
+
+def _save_product(product: Product, db: Session):
     db.add(product)
     try:
         db.commit()
@@ -108,26 +113,12 @@ def create_product(payload: schemas.ProductCreate, db: Session = Depends(get_db)
 @app.put(
     "/products/{product_id}",
     response_model=schemas.ProductOut,
-    dependencies=[Depends(require_jwt)],
+    dependencies=[Depends(require_admin)],
 )
-def update_product(
-    product_id: UUID, payload: schemas.ProductUpdate, db: Session = Depends(get_db)
-):
-    product = db.get(Product, product_id)
-    if not product:
-        raise HTTPException(status_code=404, detail="Product not found")
-
-    _apply_product_updates(product, payload)
-
-    db.commit()
-    db.refresh(product)
-    return product
-
-
 @app.patch(
     "/products/{product_id}",
     response_model=schemas.ProductOut,
-    dependencies=[Depends(require_jwt)],
+    dependencies=[Depends(require_admin)],
 )
 def patch_product(
     product_id: UUID, payload: schemas.ProductUpdate, db: Session = Depends(get_db)
@@ -136,17 +127,13 @@ def patch_product(
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
 
-    _apply_product_updates(product, payload)
-
-    db.commit()
-    db.refresh(product)
-    return product
+    return _save_product(_apply_product_updates(product, payload), db)
 
 
 @app.patch(
     "/products/{product_id}/stock",
     response_model=schemas.ProductOut,
-    dependencies=[Depends(require_jwt)],
+    dependencies=[Depends(require_admin)],
 )
 def update_stock(
     product_id: UUID, payload: schemas.StockUpdate, db: Session = Depends(get_db)
@@ -164,7 +151,7 @@ def update_stock(
 @app.delete(
     "/products/{product_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_jwt)],
+    dependencies=[Depends(require_admin)],
 )
 def delete_product(product_id: UUID, db: Session = Depends(get_db)):
     product = db.get(Product, product_id)
@@ -179,14 +166,14 @@ def delete_product(product_id: UUID, db: Session = Depends(get_db)):
 @app.post(
     "/internal/products/lookup",
     response_model=list[schemas.ProductLookupOut],
-    dependencies=[Depends(require_jwt)],
+    dependencies=[Depends(require_service)],
 )
 def lookup_products(payload: schemas.ProductLookupRequest, db: Session = Depends(get_db)):
     products = db.query(Product).filter(Product.id.in_(payload.ids)).all()
     return products
 
 
-@app.post("/internal/stock/reserve", dependencies=[Depends(require_jwt)])
+@app.post("/internal/stock/reserve", dependencies=[Depends(require_service)])
 def reserve_stock(payload: schemas.StockReservationRequest, db: Session = Depends(get_db)):
     items_by_id = _aggregate_items(payload.items)
     product_ids = list(items_by_id.keys())
@@ -194,6 +181,7 @@ def reserve_stock(payload: schemas.StockReservationRequest, db: Session = Depend
     products = (
         db.query(Product)
         .filter(Product.id.in_(product_ids))
+        .order_by(Product.id)
         .with_for_update()
         .all()
     )
@@ -217,7 +205,7 @@ def reserve_stock(payload: schemas.StockReservationRequest, db: Session = Depend
     return {"status": "reserved"}
 
 
-@app.post("/internal/stock/release", dependencies=[Depends(require_jwt)])
+@app.post("/internal/stock/release", dependencies=[Depends(require_service)])
 def release_stock(payload: schemas.StockReservationRequest, db: Session = Depends(get_db)):
     items_by_id = _aggregate_items(payload.items)
     product_ids = list(items_by_id.keys())
@@ -225,6 +213,7 @@ def release_stock(payload: schemas.StockReservationRequest, db: Session = Depend
     products = (
         db.query(Product)
         .filter(Product.id.in_(product_ids))
+        .order_by(Product.id)
         .with_for_update()
         .all()
     )

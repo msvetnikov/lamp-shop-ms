@@ -16,6 +16,9 @@ class Product(Base):
     price = Column(Numeric(12, 2), nullable=False)
     stock = Column(Integer, nullable=False)
     image_url = Column(Text)
+    socket = Column(String(16))
+    watts = Column(Numeric(6, 2))
+    kelvin = Column(Integer)
     is_active = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(

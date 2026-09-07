@@ -12,7 +12,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-2. Задайте переменные окружения (см. .env.example):
+2. Задайте переменные окружения.
 
 ```
 DATABASE_URL=postgresql+psycopg2://postgres:postgres@localhost:5432/products_db
@@ -26,7 +26,9 @@ JWT_ALGORITHM=HS256
 alembic upgrade head
 ```
 
-3. Запустите сервис:
+Для заполнения пустой базы установите переменную SEED_CATALOG=1 и выполните `python -m app.seed`. Повторный запуск оставляет каталог без изменений.
+
+3. Запустите сервис.
 
 ```
 uvicorn app.main:app --reload --port 8001
@@ -39,6 +41,10 @@ uvicorn app.main:app --reload --port 8001
 ```
 docker compose up --build
 ```
+
+## Каталог
+
+Публичная витрина видит только активные товары. Если передать токен администратора, можно просматривать скрытые позиции. Поля socket, watts и kelvin необязательны. Для изменения товаров нужна роль admin, для внутренних запросов нужна роль service.
 
 ## Эндпоинты
 

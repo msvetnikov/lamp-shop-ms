@@ -1,0 +1,4 @@
+-r services/auth/requirements.txt
+-r services/products/requirements.txt
+-r services/orders/requirements.txt
+pytest==8.4.1

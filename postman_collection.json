@@ -36,6 +36,10 @@
         {
             "key": "order_id",
             "value": ""
+        },
+        {
+            "key": "service_token",
+            "value": ""
         }
     ],
     "item": [
@@ -291,7 +295,7 @@
                             },
                             {
                                 "key": "Authorization",
-                                "value": "Bearer {{auth_token}}"
+                                "value": "Bearer {{service_token}}"
                             }
                         ],
                         "body": {
@@ -322,7 +326,7 @@
                             },
                             {
                                 "key": "Authorization",
-                                "value": "Bearer {{auth_token}}"
+                                "value": "Bearer {{service_token}}"
                             }
                         ],
                         "body": {
@@ -353,7 +357,7 @@
                             },
                             {
                                 "key": "Authorization",
-                                "value": "Bearer {{auth_token}}"
+                                "value": "Bearer {{service_token}}"
                             }
                         ],
                         "body": {

@@ -20,7 +20,10 @@ def require_jwt(
         )
 
     try:
-        payload = jwt.decode(credentials.credentials, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        payload = jwt.decode(
+            credentials.credentials, JWT_SECRET, algorithms=[JWT_ALGORITHM],
+            options={"require_exp": True},
+        )
     except JWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -28,3 +31,17 @@ def require_jwt(
         )
 
     return payload
+
+
+def can_view_hidden(credentials: HTTPAuthorizationCredentials = Depends(_bearer_scheme)) -> bool:
+    return bool(credentials and require_jwt(credentials).get("role") == "admin")
+
+
+def require_admin(payload: dict = Depends(require_jwt)):
+    if payload.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+
+
+def require_service(payload: dict = Depends(require_jwt)):
+    if payload.get("role") != "service":
+        raise HTTPException(status_code=403, detail="Service access required")
