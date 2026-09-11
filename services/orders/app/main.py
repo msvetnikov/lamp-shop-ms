@@ -10,7 +10,7 @@ from . import schemas
 from .clients import ProductsClientError, lookup_products, release_stock, reserve_stock
 from .db import get_db
 from .models import Order, OrderItem
-from .security import require_jwt
+from .security import require_admin
 
 app = FastAPI(title="Orders Service")
 
@@ -106,14 +106,12 @@ def _build_order_items(
 def _apply_status_update(
     order: Order, payload: schemas.OrderStatusUpdate, db: Session
 ) -> Order:
-    if order.status == schemas.OrderStatusEnum.CANCELLED.value and (
-        payload.status != schemas.OrderStatusEnum.CANCELLED
-    ):
-        raise HTTPException(status_code=409, detail="Cancelled orders cannot be reactivated")
+    if order.status == payload.status.value:
+        return order
+    if order.status in (schemas.OrderStatusEnum.CANCELLED, schemas.OrderStatusEnum.COMPLETED):
+        raise HTTPException(status_code=409, detail="Order already closed")
 
-    if payload.status == schemas.OrderStatusEnum.CANCELLED and (
-        order.status != schemas.OrderStatusEnum.CANCELLED.value
-    ):
+    if payload.status == schemas.OrderStatusEnum.CANCELLED:
         items_by_id = {item.product_id: item.quantity for item in order.items}
         _release_products(items_by_id)
 
@@ -127,7 +125,6 @@ def _apply_status_update(
     "/orders",
     response_model=schemas.OrderOut,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_jwt)],
 )
 def create_order(payload: schemas.OrderCreate, db: Session = Depends(get_db)):
     items_by_id = _aggregate_items(payload.items)
@@ -140,6 +137,10 @@ def create_order(payload: schemas.OrderCreate, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Product not found")
 
     order_items, total_amount = _build_order_items(items_by_id, product_map)
+    if total_amount > Decimal("9999999999.99"):
+        raise HTTPException(status_code=422, detail="Order total is too large")
+    if payload.expected_total is not None and payload.expected_total != total_amount:
+        raise HTTPException(status_code=409, detail="Price changed")
     _reserve_products(items_by_id)
 
     order = Order(
@@ -148,6 +149,7 @@ def create_order(payload: schemas.OrderCreate, db: Session = Depends(get_db)):
         customer_phone=payload.customer_phone,
         customer_email=payload.customer_email,
         delivery_address=payload.delivery_address,
+        payment=payload.payment,
         total_amount=total_amount,
     )
     order.items = order_items
@@ -167,7 +169,7 @@ def create_order(payload: schemas.OrderCreate, db: Session = Depends(get_db)):
 @app.get(
     "/orders",
     response_model=list[schemas.OrderOut],
-    dependencies=[Depends(require_jwt)],
+    dependencies=[Depends(require_admin)],
 )
 def list_orders(
     db: Session = Depends(get_db),
@@ -177,7 +179,7 @@ def list_orders(
     from_date: datetime | None = None,
     to_date: datetime | None = None,
 ):
-    query = db.query(Order).order_by(Order.created_at.desc())
+    query = db.query(Order).order_by(Order.created_at.desc(), Order.id)
 
     if status is not None:
         query = query.filter(Order.status == status.value)
@@ -194,7 +196,7 @@ def list_orders(
 @app.get(
     "/orders/{order_id}",
     response_model=schemas.OrderOut,
-    dependencies=[Depends(require_jwt)],
+    dependencies=[Depends(require_admin)],
 )
 def get_order(order_id: UUID, db: Session = Depends(get_db)):
     order = db.query(Order).filter(Order.id == order_id).first()
@@ -203,50 +205,35 @@ def get_order(order_id: UUID, db: Session = Depends(get_db)):
     return order
 
 
+def _lock_order(order_id: UUID, db: Session) -> Order:
+    # Не даём двум параллельным отменам вернуть один и тот же резерв дважды.
+    order = db.query(Order).filter(Order.id == order_id).with_for_update().first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return order
+
+
 @app.patch(
     "/orders/{order_id}",
     response_model=schemas.OrderOut,
-    dependencies=[Depends(require_jwt)],
+    dependencies=[Depends(require_admin)],
 )
-def update_order(
-    order_id: UUID, payload: schemas.OrderStatusUpdate, db: Session = Depends(get_db)
-):
-    order = db.query(Order).filter(Order.id == order_id).first()
-    if not order:
-        raise HTTPException(status_code=404, detail="Order not found")
-
-    return _apply_status_update(order, payload, db)
-
-
 @app.patch(
     "/orders/{order_id}/status",
     response_model=schemas.OrderOut,
-    dependencies=[Depends(require_jwt)],
+    dependencies=[Depends(require_admin)],
 )
 def update_order_status(
     order_id: UUID, payload: schemas.OrderStatusUpdate, db: Session = Depends(get_db)
 ):
-    order = db.query(Order).filter(Order.id == order_id).first()
-    if not order:
-        raise HTTPException(status_code=404, detail="Order not found")
-
-    return _apply_status_update(order, payload, db)
+    return _apply_status_update(_lock_order(order_id, db), payload, db)
 
 
 @app.delete(
     "/orders/{order_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_jwt)],
+    dependencies=[Depends(require_admin)],
 )
 def cancel_order(order_id: UUID, db: Session = Depends(get_db)):
-    order = db.query(Order).filter(Order.id == order_id).first()
-    if not order:
-        raise HTTPException(status_code=404, detail="Order not found")
-
-    if order.status != schemas.OrderStatusEnum.CANCELLED.value:
-        items_by_id = {item.product_id: item.quantity for item in order.items}
-        _release_products(items_by_id)
-        order.status = schemas.OrderStatusEnum.CANCELLED.value
-        db.commit()
-
-    return None
+    payload = schemas.OrderStatusUpdate(status=schemas.OrderStatusEnum.CANCELLED)
+    _apply_status_update(_lock_order(order_id, db), payload, db)

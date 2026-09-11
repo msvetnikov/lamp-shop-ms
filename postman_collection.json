@@ -390,15 +390,11 @@
                             {
                                 "key": "Content-Type",
                                 "value": "application/json"
-                            },
-                            {
-                                "key": "Authorization",
-                                "value": "Bearer {{auth_token}}"
                             }
                         ],
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"customer_name\": \"Ivan Petrov\",\n  \"customer_phone\": \"+7 999 000-00-00\",\n  \"customer_email\": \"ivan@example.com\",\n  \"delivery_address\": \"Moscow, Tverskaya 1\",\n  \"items\": [\n    {\n      \"product_id\": \"{{product_id}}\",\n      \"quantity\": 2\n    }\n  ]\n}"
+                            "raw": "{\n  \"customer_name\": \"Ivan Petrov\",\n  \"customer_phone\": \"+7 999 000-00-00\",\n  \"customer_email\": \"ivan@example.com\",\n  \"delivery_address\": \"Moscow, Tverskaya 1\",\n  \"items\": [\n    {\n      \"product_id\": \"{{product_id}}\",\n      \"quantity\": 2\n    }\n  ],\n  \"payment\": \"card\"\n}"
                         },
                         "url": {
                             "raw": "{{orders_base_url}}/orders",

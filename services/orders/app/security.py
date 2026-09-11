@@ -15,7 +15,7 @@ _cached_token: str | None = None
 _cached_exp: int = 0
 
 
-def require_jwt(
+def require_admin(
     credentials: HTTPAuthorizationCredentials = Depends(_bearer_scheme),
 ) -> dict:
     if not credentials or credentials.scheme.lower() != "bearer":
@@ -25,13 +25,18 @@ def require_jwt(
         )
 
     try:
-        payload = jwt.decode(credentials.credentials, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        payload = jwt.decode(
+            credentials.credentials, JWT_SECRET, algorithms=[JWT_ALGORITHM],
+            options={"require_exp": True},
+        )
     except JWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token",
         )
 
+    if payload.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
     return payload
 
 

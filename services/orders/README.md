@@ -12,7 +12,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-2. Задайте переменные окружения (см. .env.example):
+2. Задайте переменные окружения.
 
 ```
 DATABASE_URL=postgresql+psycopg2://postgres:postgres@localhost:5432/orders_db
@@ -43,9 +43,13 @@ uvicorn app.main:app --reload --port 8002
 docker compose up --build
 ```
 
+## Оформление
+
+Сервис получает цены в каталоге и сам рассчитывает сумму. Если витрина передаёт expected_total и сумма изменилась, заказ отклоняется с кодом 409 до списания товара. Поле payment хранит способ оплаты при получении (card или cash). Завершённые и отменённые заказы закрыты для изменений.
+
 ## Эндпоинты
 
-- POST /orders (JWT)
+- POST /orders доступен покупателям без авторизации
 - GET /orders (JWT)
 - GET /orders/{id} (JWT)
 - PATCH /orders/{id} (JWT)

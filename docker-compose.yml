@@ -5,8 +5,8 @@ services:
       POSTGRES_DB: products_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-    ports:
-      - "127.0.0.1:5433:5432"
+    volumes:
+      - products_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -19,8 +19,8 @@ services:
       POSTGRES_DB: orders_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-    ports:
-      - "127.0.0.1:5434:5432"
+    volumes:
+      - orders_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -36,6 +36,11 @@ services:
       SEED_CATALOG: "${SEED_CATALOG:-1}"
     ports:
       - "127.0.0.1:8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8001/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
     depends_on:
       products_db:
         condition: service_healthy
@@ -51,11 +56,16 @@ services:
       SERVICE_TOKEN_TTL_SECONDS: "3600"
     ports:
       - "127.0.0.1:8002:8002"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8002/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
     depends_on:
       orders_db:
         condition: service_healthy
       products:
-        condition: service_started
+        condition: service_healthy
 
   auth:
     build: ./services/auth
@@ -67,3 +77,30 @@ services:
       ADMIN_PASSWORD_HASH: "${ADMIN_PASSWORD_HASH:-$$pbkdf2-sha256$$29000$$BgCAcG5NSYkR4tx7j7GWMg$$7gw5pplG.NN8hAmi5OPZXoFNRwPoy0Gk0Dg6.Ca5pkE}"
     ports:
       - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  frontend:
+    build:
+      context: "${FRONTEND_CONTEXT:-./frontend}"
+    ports:
+      - "127.0.0.1:5173:5173"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5173/"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    depends_on:
+      products:
+        condition: service_healthy
+      orders:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+
+volumes:
+  products_data:
+  orders_data:

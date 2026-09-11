@@ -14,47 +14,29 @@ class ProductsClientError(RuntimeError):
         self.detail = detail
 
 
-def lookup_products(ids: list[str]) -> list[dict]:
+def _post(path: str, payload: dict):
     try:
         response = httpx.post(
-            f"{PRODUCTS_BASE_URL}/internal/products/lookup",
-            json={"ids": ids},
+            f"{PRODUCTS_BASE_URL}/internal/{path}",
+            json=payload,
             headers={"Authorization": f"Bearer {get_service_token()}"},
             timeout=5.0,
         )
+        if response.status_code in (404, 409):
+            raise ProductsClientError(response.status_code, response.json()["detail"])
         response.raise_for_status()
         return response.json()
-    except httpx.HTTPStatusError as exc:
-        raise ProductsClientError(exc.response.status_code, exc.response.text) from exc
-    except httpx.RequestError as exc:
+    except (httpx.HTTPError, ValueError, KeyError) as exc:
         raise ProductsClientError(502, "Products service unavailable") from exc
+
+
+def lookup_products(ids: list[str]) -> list[dict]:
+    return _post("products/lookup", {"ids": ids})
 
 
 def reserve_stock(items: list[dict]) -> None:
-    try:
-        response = httpx.post(
-            f"{PRODUCTS_BASE_URL}/internal/stock/reserve",
-            json={"items": items},
-            headers={"Authorization": f"Bearer {get_service_token()}"},
-            timeout=5.0,
-        )
-        response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
-        raise ProductsClientError(exc.response.status_code, exc.response.text) from exc
-    except httpx.RequestError as exc:
-        raise ProductsClientError(502, "Products service unavailable") from exc
+    _post("stock/reserve", {"items": items})
 
 
 def release_stock(items: list[dict]) -> None:
-    try:
-        response = httpx.post(
-            f"{PRODUCTS_BASE_URL}/internal/stock/release",
-            json={"items": items},
-            headers={"Authorization": f"Bearer {get_service_token()}"},
-            timeout=5.0,
-        )
-        response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
-        raise ProductsClientError(exc.response.status_code, exc.response.text) from exc
-    except httpx.RequestError as exc:
-        raise ProductsClientError(502, "Products service unavailable") from exc
+    _post("stock/release", {"items": items})
